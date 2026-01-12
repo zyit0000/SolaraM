@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        * { box-sizing: border-box; }
+        body, html { 
+            margin: 0; padding: 0; 
+            height: 100vh; width: 100vw;
+            background: #030007; 
+            font-family: sans-serif; 
+            overflow: hidden; 
+        }
+        
+        .window { 
+            width: 100%; height: 100%; 
+            display: flex; flex-direction: column; 
+            border: 1px solid #1a1520;
+        }
+        
+        .header { 
+            background: #09000b; height: 55px; 
+            display: flex; align-items: center; padding: 0 15px; 
+            justify-content: space-between; -webkit-app-region: drag; 
+            flex-shrink: 0;
+        }
+        
+        .logo-img { height: 42px; width: auto; -webkit-app-region: no-drag; }
+
+        .window-controls { display: flex; -webkit-app-region: no-drag; }
+        .control-icon { width: 18px; height: 18px; cursor: pointer; margin-left: 15px; }
+
+        /* The container must be visible for Monaco to render */
+        #editor-container { 
+            flex: 1; 
+            width: 100%; 
+            background: #030007; 
+            min-height: 100px;
+        }
+
+        .footer { 
+            background: #09000b; height: 60px; 
+            display: flex; align-items: center; padding: 0 15px; 
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        
+        .btn-group { display: flex; gap: 8px; }
+        .btn { 
+            background: #19121c; border: 1px solid #2d2433; 
+            width: 42px; height: 42px; border-radius: 6px; 
+            display: flex; align-items: center; justify-content: center; 
+            cursor: pointer; -webkit-app-region: no-drag;
+        }
+        .btn img { width: 22px; height: 22px; }
+    </style>
+</head>
+<body>
+
+<div class="window">
+    <div class="header">
+        <img src="Assets/icons/newlogo.png" class="logo-img"> 
+        <div class="window-controls">
+            <img src="Assets/icons/icons8-minimize-40.png" class="control-icon" onclick="ipcRenderer.send('min')">
+            <img src="Assets/icons/icons8-maximize-40.png" class="control-icon" onclick="ipcRenderer.send('max')">
+            <img src="Assets/icons/icons8-close-40.png" class="control-icon" onclick="ipcRenderer.send('close')">
+        </div>
+    </div>
+
+    <div id="editor-container"></div>
+
+    <div class="footer">
+        <div class="btn-group">
+            <div class="btn"><img src="Assets/icons/icons8-play-40_002520(1).png"></div>
+            <div class="btn" onclick="window.editor.setValue('')"><img src="Assets/icons/icons8-erase-40.png"></div>
+            <div class="btn" onclick="document.getElementById('fileInput').click()"><img src="Assets/icons/icons8-open-file-40_002520(1).png"></div>
+            <div class="btn" id="saveBtn"><img src="Assets/icons/icons8-save-40.png"></div>
+        </div>
+        <div class="btn"><img src="Assets/icons/icons8-attach-40.png"></div>
+    </div>
+</div>
+
+<input type="file" id="fileInput" style="display:none" accept=".lua,.txt">
+
+<script>
+    const { ipcRenderer } = require('electron');
+    const path = require('path');
+
+    // Use LOCAL node_modules to ensure it never disappears
+    const amdLoader = require('./node_modules/monaco-editor/min/vs/loader.js');
+    const amdRequire = amdLoader.require;
+
+    amdRequire.config({
+        baseUrl: path.join(__dirname, './node_modules/monaco-editor/min')
+    });
+
+    amdRequire(['vs/editor/editor.main'], function() {
+        monaco.editor.defineTheme('solaraTheme', {
+            base: 'vs-dark',
+            inherit: true,
+            rules: [],
+            colors: {
+                'editor.background': '#030007',
+            }
+        });
+
+        window.editor = monaco.editor.create(document.getElementById('editor-container'), {
+            value: '-- Solara V3\nprint("Editor Fixed!")',
+            language: 'lua',
+            theme: 'solaraTheme',
+            automaticLayout: true,
+            minimap: { enabled: false }
+        });
+    });
+
+    // Forced layout refresh when Maximize is clicked
+    ipcRenderer.on('resize-editor', () => {
+        if(window.editor) window.editor.layout();
+    });
+
+    // Save Logic
+    document.getElementById('saveBtn').onclick = () => {
+        const content = window.editor.getValue();
+        const blob = new Blob([content], { type: 'text/plain' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'script.lua';
+        a.click();
+    };
+</script>
+</body>
+</html>
